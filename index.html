@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+<title>משחק המתמטיקה של אדם</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Heebo:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0f0c29; --accent:#ff6b6b; --yellow:#ffd93d; --green:#6bcb77; --blue:#4d96ff; --purple:#c77dff; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; font-family:'Heebo',sans-serif; background:var(--bg); overflow:hidden; }
+  body { display:flex; align-items:center; justify-content:center; }
+
+  .stars { position:fixed; width:100%; height:100%; top:0; left:0; pointer-events:none; z-index:0; }
+  .star { position:absolute; background:white; border-radius:50%; animation:twinkle 3s infinite alternate; }
+  @keyframes twinkle { from{opacity:0.2} to{opacity:0.9} }
+
+  .screen { position:relative; z-index:10; text-align:center; padding:24px 20px; width:100%; max-width:700px; animation:fadeIn 0.5s ease; overflow-y:auto; max-height:100vh; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+  #gameScreen {
+    position:fixed; inset:0; z-index:10;
+    display:flex; flex-direction:column; align-items:center;
+    padding:12px 20px 16px;
+    overflow-y:auto;
+  }
+
+  .score-row { display:flex; justify-content:space-between; align-items:center; width:100%; max-width:600px; padding-top:4px; flex-shrink:0; margin-bottom:6px; }
+  .score-badge { font-family:'Heebo',sans-serif; font-weight:900; font-size:17px; background:rgba(255,255,255,0.08); border:2px solid rgba(255,255,255,0.15); color:white; padding:6px 16px; border-radius:30px; }
+  .question-num { font-family:'Heebo',sans-serif; font-weight:900; font-size:17px; color:var(--purple); }
+
+  .question-box { background:rgba(255,255,255,0.05); border:3px solid rgba(255,255,255,0.1); border-radius:24px; padding:18px 20px; width:100%; max-width:580px; flex-shrink:0; text-align:center; }
+  .question-text { font-family:'Fredoka One',cursive; font-size:clamp(42px,14vw,110px); color:white; letter-spacing:3px; line-height:1; white-space:nowrap; direction:ltr; }
+  .question-text .op { color:var(--accent); }
+  .question-text .equals { color:var(--yellow); }
+
+  .spacer { flex:1; min-height:8px; max-height:20px; }
+
+  .bottom { display:flex; flex-direction:column; align-items:center; gap:8px; flex-shrink:0; width:100%; }
+
+  .answer-input { font-family:'Fredoka One',cursive; font-size:clamp(32px,8vw,60px); width:180px; text-align:center; background:rgba(255,255,255,0.08); border:3px solid rgba(255,255,255,0.2); border-radius:18px; color:white; padding:8px 16px; outline:none; transition:border-color 0.3s,box-shadow 0.3s; caret-color:var(--yellow); -moz-appearance:textfield; direction:ltr; }
+  .answer-input::-webkit-outer-spin-button, .answer-input::-webkit-inner-spin-button { -webkit-appearance:none; }
+  .answer-input:focus { border-color:var(--blue); box-shadow:0 0 18px rgba(77,150,255,0.3); }
+  .answer-input.correct { border-color:var(--green); box-shadow:0 0 24px rgba(107,203,119,0.5); background:rgba(107,203,119,0.15); }
+  .answer-input.wrong { border-color:var(--accent); box-shadow:0 0 24px rgba(255,107,107,0.5); background:rgba(255,107,107,0.15); animation:shake 0.4s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)}25%{transform:translateX(-10px)}75%{transform:translateX(10px)} }
+
+  .submit-btn { font-family:'Heebo',sans-serif; font-weight:900; font-size:20px; background:linear-gradient(135deg,var(--blue),var(--purple)); color:white; border:none; padding:10px 40px; border-radius:40px; cursor:pointer; box-shadow:0 5px 20px rgba(77,150,255,0.35); transition:transform 0.2s; }
+  .submit-btn:hover { transform:scale(1.05); }
+
+  .feedback-msg { font-family:'Heebo',sans-serif; font-weight:900; font-size:20px; height:28px; }
+  .feedback-msg.correct { color:var(--green); }
+  .feedback-msg.wrong { color:var(--accent); }
+
+  /* Welcome */
+  .welcome-emoji { font-size:72px; animation:bounce 1s infinite alternate; }
+  @keyframes bounce { from{transform:translateY(0)} to{transform:translateY(-15px)} }
+  .welcome-title { font-family:'Heebo',sans-serif; font-weight:900; font-size:clamp(32px,8vw,60px); color:var(--yellow); text-shadow:0 4px 20px rgba(255,217,61,0.4); margin:16px 0 8px; line-height:1.1; }
+  .welcome-sub { font-size:clamp(15px,4vw,22px); color:#b8b8ff; margin-bottom:20px; font-weight:700; }
+
+  /* History on welcome screen */
+  .history-section { margin:0 auto 24px; max-width:480px; }
+  .history-title { font-weight:900; font-size:17px; color:#9999cc; margin-bottom:10px; }
+  .history-list { display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto; padding-right:4px; }
+  .history-item { background:rgba(255,255,255,0.06); border:1.5px solid rgba(255,255,255,0.1); border-radius:14px; padding:8px 16px; display:flex; justify-content:space-between; align-items:center; direction:rtl; }
+  .history-round { font-size:14px; color:#9999cc; font-weight:700; }
+  .history-score { font-family:'Fredoka One',cursive; font-size:20px; }
+  .history-score.great { color:var(--green); }
+  .history-score.ok { color:var(--yellow); }
+  .history-score.low { color:var(--accent); }
+  .history-date { font-size:12px; color:#666; }
+  .no-history { font-size:15px; color:#555; font-style:italic; padding:8px 0; }
+
+  .btn-start { font-family:'Heebo',sans-serif; font-weight:900; font-size:clamp(20px,5vw,30px); background:linear-gradient(135deg,var(--accent),#ff9a9e); color:white; border:none; padding:14px 50px; border-radius:60px; cursor:pointer; box-shadow:0 8px 28px rgba(255,107,107,0.4); transition:transform 0.2s,box-shadow 0.2s; }
+  .btn-start:hover { transform:scale(1.07) translateY(-3px); }
+
+  /* Result */
+  .result-emoji { font-size:80px; animation:bounce 1s infinite alternate; }
+  .result-title { font-family:'Heebo',sans-serif; font-weight:900; font-size:clamp(26px,7vw,48px); color:var(--yellow); margin:12px 0 4px; }
+  .result-subtitle { font-size:18px; color:#b8b8ff; font-weight:700; margin-bottom:20px; }
+  .scoreboard { background:rgba(255,255,255,0.06); border:2px solid rgba(255,255,255,0.12); border-radius:22px; padding:20px 36px; display:inline-block; margin-bottom:20px; }
+  .sb-row { display:flex; justify-content:space-between; align-items:center; gap:40px; margin-bottom:12px; direction:rtl; }
+  .sb-row:last-child { margin-bottom:0; }
+  .sb-label { font-size:16px; color:#9999cc; font-weight:700; }
+  .sb-val { font-family:'Fredoka One',cursive; font-size:26px; color:white; }
+  .sb-val.green { color:var(--green); }
+  .sb-val.yellow { color:var(--yellow); }
+
+  /* History in result */
+  .result-history { margin:0 auto 20px; max-width:480px; width:100%; }
+
+  .btn-retry { font-family:'Heebo',sans-serif; font-weight:900; font-size:22px; background:linear-gradient(135deg,var(--green),#38b000); color:white; border:none; padding:12px 44px; border-radius:60px; cursor:pointer; box-shadow:0 7px 24px rgba(107,203,119,0.4); transition:transform 0.2s; }
+  .btn-retry:hover { transform:scale(1.07); }
+
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+
+<!-- WELCOME -->
+<div class="screen" id="welcomeScreen">
+  <div class="welcome-emoji">🧮</div>
+  <div class="welcome-title">!שלום אדם</div>
+  <div class="welcome-sub">מוכן לאתגר מתמטי? 🌟</div>
+
+  <div class="history-section">
+    <div class="history-title">📊 תוצאות קודמות</div>
+    <div class="history-list" id="welcomeHistory">
+      <div class="no-history">עדיין אין תוצאות — בוא נתחיל!</div>
+    </div>
+  </div>
+
+  <button class="btn-start" onclick="startGame()">יאללה! 🚀</button>
+</div>
+
+<!-- GAME -->
+<div id="gameScreen" class="hidden">
+  <div class="score-row">
+    <div class="score-badge">✅ <span id="scoreDisplay">0</span> נכון</div>
+    <div class="question-num">שאלה <span id="qNum">1</span> / 10</div>
+  </div>
+  <div class="question-box">
+    <div class="question-text">
+      <span id="numA">7</span><span class="op" id="opSymbol"> + </span><span id="numB">8</span><span class="equals"> = </span><span id="answerDisplay">?</span>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <div class="bottom">
+    <input class="answer-input" type="number" id="answerInput" placeholder="?" oninput="handleInput()" onkeydown="handleKey(event)" inputmode="numeric">
+    <button class="submit-btn" onclick="submitAnswer()">בדוק ✓</button>
+    <div class="feedback-msg" id="feedbackMsg"></div>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div class="screen hidden" id="resultScreen">
+  <div class="result-emoji" id="resultEmoji">🏆</div>
+  <div class="result-title" id="resultTitle">כל הכבוד!</div>
+  <div class="result-subtitle">ככה עשית הפעם, אדם:</div>
+  <div class="scoreboard">
+    <div class="sb-row"><div class="sb-label">תשובות נכונות</div><div class="sb-val green" id="sbScore">0 / 10</div></div>
+    <div class="sb-row"><div class="sb-label">דיוק</div><div class="sb-val yellow" id="sbAccuracy">0%</div></div>
+  </div>
+
+  <div class="result-history">
+    <div class="history-title">📊 היסטוריה</div>
+    <div class="history-list" id="resultHistory"></div>
+  </div>
+
+  <button class="btn-retry" onclick="startGame()">שחק שוב! 🔄</button>
+</div>
+
+<script>
+// Stars
+const starsEl=document.getElementById('stars');
+for(let i=0;i<60;i++){const s=document.createElement('div');s.className='star';const sz=2+Math.random()*3;s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${sz}px;height:${sz}px;animation-delay:${Math.random()*3}s;animation-duration:${2+Math.random()*3}s`;starsEl.appendChild(s);}
+
+// History stored in localStorage (persistent across sessions)
+function loadHistory(){try{return JSON.parse(localStorage.getItem('adam_math_history')||'[]');}catch(e){return[];}}
+function saveHistory(h){try{localStorage.setItem('adam_math_history',JSON.stringify(h));}catch(e){}}
+
+function scoreClass(s){return s>=8?'great':s>=5?'ok':'low';}
+
+function renderHistory(containerId, highlight){
+  const h=loadHistory();
+  const el=document.getElementById(containerId);
+  if(!h.length){el.innerHTML='<div class="no-history">עדיין אין תוצאות — בוא נתחיל!</div>';return;}
+  // Show latest first, max 10
+  const shown=[...h].reverse().slice(0,10);
+  el.innerHTML=shown.map((r,i)=>{
+    const isNew=(highlight && i===0);
+    return `<div class="history-item" style="${isNew?'border-color:var(--yellow);background:rgba(255,217,61,0.08)':''}">
+      <span class="history-round">סיבוב ${h.length - i}</span>
+      <span class="history-score ${scoreClass(r.score)}">${r.score} / 10</span>
+      <span class="history-date">${r.date}</span>
+    </div>`;
+  }).join('');
+}
+
+// Question generation: addition & subtraction, numbers 0–20, answer never negative
+function generateQuestions(){
+  const q=[];
+  const used=new Set();
+  while(q.length<10){
+    const op=Math.random()<0.5?'+':'-';
+    let a,b;
+    if(op==='+'){
+      a=Math.floor(Math.random()*21); // 0-20
+      b=Math.floor(Math.random()*(21-a)); // so a+b <= 20
+    } else {
+      a=Math.floor(Math.random()*21); // 0-20
+      b=Math.floor(Math.random()*(a+1)); // so a-b >= 0
+    }
+    const key=`${a}${op}${b}`;
+    if(!used.has(key)){used.add(key);q.push({a,b,op});}
+  }
+  return q;
+}
+
+let questions=[],current=0,score=0,answered=false;
+
+function show(id){
+  ['welcomeScreen','gameScreen','resultScreen'].forEach(s=>{
+    const el=document.getElementById(s);
+    el.classList.toggle('hidden',s!==id);
+    if(s===id&&s==='gameScreen') el.style.display='flex';
+  });
+}
+
+function startGame(){
+  questions=generateQuestions();
+  current=0;score=0;
+  show('gameScreen');
+  loadQuestion();
+}
+
+function loadQuestion(){
+  answered=false;
+  const{a,b,op}=questions[current];
+  document.getElementById('numA').textContent=a;
+  document.getElementById('numB').textContent=b;
+  document.getElementById('opSymbol').textContent=` ${op} `;
+  document.getElementById('answerDisplay').textContent='?';
+  document.getElementById('qNum').textContent=current+1;
+  document.getElementById('scoreDisplay').textContent=score;
+  const input=document.getElementById('answerInput');
+  input.value='';input.className='answer-input';input.removeAttribute('disabled');
+  setTimeout(()=>input.focus(),80);
+  document.getElementById('feedbackMsg').textContent='';
+  document.getElementById('feedbackMsg').className='feedback-msg';
+}
+
+function handleInput(){document.getElementById('answerDisplay').textContent=document.getElementById('answerInput').value||'?';}
+function handleKey(e){if(e.key==='Enter')submitAnswer();}
+
+function submitAnswer(){
+  if(answered)return;
+  const val=parseInt(document.getElementById('answerInput').value);
+  if(isNaN(val))return;
+  answered=true;
+  const{a,b,op}=questions[current];
+  const correct=op==='+'?a+b:a-b;
+  const input=document.getElementById('answerInput'),feedback=document.getElementById('feedbackMsg');
+  input.setAttribute('disabled',true);
+  if(val===correct){
+    score++;
+    input.className='answer-input correct';
+    feedback.textContent='🎉 נכון!';
+    feedback.className='feedback-msg correct';
+  } else {
+    input.className='answer-input wrong';
+    feedback.textContent=`❌ התשובה הייתה ${correct}`;
+    feedback.className='feedback-msg wrong';
+  }
+  document.getElementById('scoreDisplay').textContent=score;
+  setTimeout(nextQuestion,900);
+}
+
+function nextQuestion(){current++;current>=10?showResults():loadQuestion();}
+
+function showResults(){
+  // Save to history
+  const now=new Date();
+  const date=`${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()}`;
+  const h=loadHistory();
+  h.push({score,date});
+  saveHistory(h);
+
+  document.getElementById('sbScore').textContent=`${score} / 10`;
+  document.getElementById('sbAccuracy').textContent=`${Math.round(score/10*100)}%`;
+  const emoji=score>=9?'🏆':score>=7?'🌟':score>=5?'😊':'💪';
+  const title=score>=9?'!מדהים אדם':score>=7?'!כל הכבוד':score>=5?'!יפה מאוד':'!ממשיכים להתאמן';
+  document.getElementById('resultEmoji').textContent=emoji;
+  document.getElementById('resultTitle').textContent=title;
+  renderHistory('resultHistory', true);
+  show('resultScreen');
+}
+
+// Init welcome history
+renderHistory('welcomeHistory', false);
+</script>
+</body>
+</html>
